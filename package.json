@@ -1,0 +1,23 @@
+{
+  "name": "superagent",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "vitepress": "^1.6.4"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.118",
+    "ai": "^7.0.173",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "docs:dev": "bun scripts/generate-code-pages.mjs && vitepress dev website",
+    "docs:build": "bun scripts/generate-code-pages.mjs && vitepress build website"
+  }
+}
