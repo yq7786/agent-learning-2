@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习笔记｜JavaScript & TypeScript</title>
+<style>
+:root{color-scheme:light;--ink:#233530;--muted:#69766d;--paper:#f6f5ee;--line:#d9ded3;--accent:#b35135;--green:#244c3d;--code:#1f302b}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Iowan Old Style","Palatino Linotype","Songti SC","Noto Serif CJK SC",serif;line-height:1.85}a{color:inherit}.layout{max-width:1450px;margin:auto;display:grid;grid-template-columns:260px minmax(0,1fr)}aside{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);padding:42px 28px;overflow:auto}.brand{font-size:12px;letter-spacing:.2em;color:var(--accent);font-family:system-ui,sans-serif;font-weight:700}.brand strong{display:block;color:var(--ink);font:700 22px/1.4 "Songti SC",serif;letter-spacing:0;margin-top:10px}.side-label,.eyebrow,.section-no{font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}.side-label{margin:48px 0 14px}nav a{display:block;text-decoration:none;color:#586a60;padding:8px 0;font-size:14px}nav a:hover,nav a:focus{color:var(--accent)}main{min-width:0;padding:0 8% 100px}.hero{padding:90px 0 64px;border-bottom:1px solid var(--ink);position:relative}.eyebrow{color:var(--accent)}h1{font-size:clamp(40px,6vw,72px);letter-spacing:-.05em;line-height:1.14;margin:20px 0}h1 em{font-weight:400;color:var(--accent);font-style:italic}.lead{max-width:600px;color:#596a60;font-size:16px}.meta{margin-top:35px;font:12px system-ui,sans-serif;color:var(--muted);letter-spacing:.05em}.search{margin:28px 0 0;display:block;width:min(100%,480px);border:1px solid #bdc8bb;background:#fffefa;border-radius:3px;padding:14px 16px;font:14px system-ui,sans-serif;color:var(--ink)}.search:focus{outline:2px solid #b35135;outline-offset:2px}.hint{font:12px system-ui,sans-serif;color:var(--muted)}section{padding:65px 0;border-bottom:1px solid var(--line);scroll-margin-top:20px}.section-head{display:grid;grid-template-columns:54px 1fr;gap:15px;margin-bottom:32px}.section-no{color:var(--accent);padding-top:12px}h2{font-size:clamp(28px,3vw,38px);line-height:1.3;margin:0;letter-spacing:-.03em}h3{font-size:20px;margin:35px 0 12px}p{margin:12px 0}strong{color:#182f26}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.87em;color:#9c4933;background:#edece4;padding:.15em .32em;border-radius:3px}pre{overflow:auto;background:var(--code);color:#e5eee4;border-radius:4px;padding:22px 24px;line-height:1.7;font-size:13px;margin:20px 0}pre code{background:none;color:inherit;padding:0;font-size:inherit}.callout{border-left:3px solid var(--accent);padding:12px 20px;background:#eceee5;margin:25px 0}.callout p{margin:0}.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}.columns>div{min-width:0}.table-wrap{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:14px;min-width:570px;text-align:left}th{font:700 11px system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--ink)}td,th{padding:12px 10px;vertical-align:top}td{border-bottom:1px solid var(--line)}td:first-child{white-space:nowrap}ul,ol{padding-left:1.4em}li{margin:5px 0}.flow{background:#e8ede4;border:1px solid #d7dfd1;padding:18px 22px;font-family:ui-monospace,monospace;font-size:13px;overflow:auto;white-space:pre}.review{background:#e6ebe1;padding:25px 30px;margin-top:30px}.review h3{margin:0 0 8px}.empty{display:none;padding:30px 0;color:var(--muted)}footer{padding-top:35px;color:var(--muted);font:12px system-ui,sans-serif}@media(max-width:800px){.layout{display:block}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:22px 6%}.side-label{margin:20px 0 8px}nav{display:flex;gap:8px 18px;flex-wrap:wrap}nav a{padding:2px 0}.brand strong{font-size:18px}main{padding:0 6% 60px}.hero{padding:58px 0 42px}section{padding:45px 0}.columns{grid-template-columns:1fr}.section-head{grid-template-columns:35px 1fr;gap:8px}}@media print{aside,.search,.hint{display:none}.layout{display:block}main{padding:0}section{break-inside:avoid}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body><div class="layout"><aside><div class="brand">THE LEARNING LOG<strong>学习笔记</strong></div><div class="side-label">目录 / Contents</div><nav aria-label="章节目录"><a href="#functions">01　箭头函数与重试</a><a href="#generics">02　泛型</a><a href="#generators">03　生成器与 cause 链</a><a href="#http">04　HTTP 状态码</a><a href="#network">05　网络错误码</a><a href="#abort">06　AbortController</a></nav></aside><main><header class="hero"><div class="eyebrow">A FIELD GUIDE TO THE CODE</div><h1>理解代码，<br><em>从这里开始。</em></h1><p class="lead">把零散的疑问整理成可以反复翻阅的知识。以重试机制为线索，理解函数、类型、生成器，以及请求失败时发生了什么。</p><div class="meta">JAVASCRIPT / TYPESCRIPT　·　持续更新的学习笔记</div><label for="search" class="side-label" style="display:block;margin:30px 0 8px">搜索笔记</label><input class="search" id="search" type="search" placeholder="搜索关键词，例如 Promise、429、cause…"><p class="hint">输入关键词筛选章节；清空后显示全部内容。</p></header><div id="empty" class="empty">没有找到匹配的章节，试试其他关键词。</div>
+<section id="functions"><div class="section-head"><span class="section-no">01 /</span><h2>箭头函数与重试</h2></div><p>下面的 <code>callModel</code> 保存的是一个函数。只有调用 <code>callModel()</code> 时，才会进入 <code>withRetry</code>，并开始尝试请求。</p><pre><code>const callModel = () =&gt;
+  withRetry(() =&gt; runStep(messages), {
+    ...DEFAULT_RETRY,
+    onRetry: ({ attempt, delayMs, error }) =&gt; {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.log(
+        `\n[retry ${attempt}/${DEFAULT_RETRY.maxRetries}] ${reason} — retrying in ${(delayMs / 1000).toFixed(1)}s`
+      );
+    },
+  });</code></pre><div class="callout"><p><strong>核心区别：</strong><code>() =&gt; runStep(messages)</code> 是可重复调用的函数；<code>runStep(messages)</code> 会立即执行，并将返回值传入。</p></div><p><code>withRetry</code> 需要的是一个可以多次调用的任务函数。失败后再次调用它，才能重新执行任务；反复等待同一个已创建的 Promise，不会重新执行任务。</p><div class="columns"><div><h3>每次调用都执行</h3><pre><code>const task = () =&gt; runStep(messages);
+await task(); // 第一次调用
+await task(); // 第二次调用</code></pre></div><div><h3>等待同一个 Promise</h3><pre><code>const promise = runStep(messages);
+await promise;
+await promise; // 不会重新调用</code></pre></div></div><h3>不用箭头函数的写法</h3><pre><code>function callModel() {
+  return withRetry(
+    function () {
+      return runStep(messages);
+    },
+    {
+      ...DEFAULT_RETRY,
+      onRetry({ attempt, delayMs, error }) {
+        const reason = error instanceof Error ? error.message : String(error);
+        console.log(
+          `\n[retry ${attempt}/${DEFAULT_RETRY.maxRetries}] ${reason} — retrying in ${(delayMs / 1000).toFixed(1)}s`
+        );
+      },
+    },
+  );
+}</code></pre></section>
+<section id="generics"><div class="section-head"><span class="section-no">02 /</span><h2>泛型 <code>&lt;T&gt;</code></h2></div><pre><code>export async function withRetry&lt;T&gt;(
+  fn: (attempt: number) =&gt; Promise&lt;T&gt;,
+  opts: RetryOptions = DEFAULT_RETRY,
+): Promise&lt;T&gt; { /* ... */ }</code></pre><p><code>T</code> 把任务函数的返回类型和 <code>withRetry</code> 的返回类型关联起来：如果任务返回 <code>Promise&lt;string&gt;</code>，重试函数的结果也保留为 <code>Promise&lt;string&gt;</code>。</p><h3>为什么不用 any？</h3><p><code>any</code> 会让 TypeScript 对后续操作失去许多检查；泛型则保留传入值的类型信息。</p><pre><code>function identityAny(value: any): any {
+  return value;
+}
+const unchecked = identityAny(123);
+unchecked.toUpperCase(); // 编译器可能允许，但运行时会出错
+
+function identity&lt;T&gt;(value: T): T {
+  return value;
+}
+const result = identity(123);
+result.toUpperCase(); // 类型错误：number 没有 toUpperCase</code></pre></section>
+<section id="generators"><div class="section-head"><span class="section-no">03 /</span><h2>生成器与错误 cause 链</h2></div><p>生成器函数使用 <code>function*</code> 声明。调用它时得到生成器对象；函数体在请求下一个值时才开始或继续执行。</p><pre><code>function* numbers() {
+  yield 1;
+  yield 2;
+  yield 3;
+}
+const iterator = numbers();
+iterator.next(); // { value: 1, done: false }
+iterator.next(); // { value: 2, done: false }
+iterator.next(); // { value: 3, done: false }
+iterator.next(); // { value: undefined, done: true }</code></pre><p>每次遇到 <code>yield</code>，生成器把值交给外部并暂停；下次调用 <code>next()</code> 时从暂停处继续。普通函数也可以一次返回完整数组，而生成器允许调用方按需取值。</p><h3>yield 与 return</h3><pre><code>function* example() {
+  yield "第一步";
+  yield "第二步";
+  return "结束";
+}
+for (const value of example()) console.log(value);
+// 第一​​步、第二步；return 的值通常不作为 for...of 的循环元素</code></pre><p><code>yield</code> 产出值并暂停，之后可以继续；<code>return</code> 则结束生成器。</p><h3>什么是错误的 cause 链？</h3><p>底层错误可以作为上层错误的原因。最外层描述任务失败，真正帮助判断是否重试的信息可能在更深的网络错误中。</p><pre><code>const networkError = new Error("连接被重置");
+const apiError = new Error("请求 API 失败", { cause: networkError });
+const taskError = new Error("任务执行失败", { cause: apiError });</code></pre><div class="flow">taskError「任务执行失败」
+   └─ cause → apiError「请求 API 失败」
+                 └─ cause → networkError「连接被重置」
+                               └─ cause → undefined</div><h3>逐层遍历 causeChain</h3><pre><code>export function* causeChain(error: unknown): Generator&lt;any&gt; {
+  const seen = new Set&lt;unknown&gt;();
+  for (let e: any = error; e != null &amp;&amp; !seen.has(e); e = e.cause) {
+    seen.add(e);
+    yield e;
+  }
+}
+
+for (const item of causeChain(taskError)) {
+  console.log(item.message);
+}
+// 任务执行失败 → 请求 API 失败 → 连接被重置</code></pre><p>每轮先用 <code>seen.add(e)</code> 记录当前错误，再通过 <code>yield e</code> 交给调用方；恢复执行时，<code>e = e.cause</code> 进入下一层。<code>seen</code> 能防止循环引用造成无限遍历，例如 <code>first.cause = second</code> 且 <code>second.cause = first</code>。</p><div class="callout"><p><strong>执行是交错的：</strong><code>for...of</code> 每次请求一个值，生成器才继续运行到下一个 <code>yield</code>。如果循环提前 <code>break</code> 或所在函数 <code>return</code>，更深的层不会再被遍历。</p></div><h3>unknown 与 any</h3><p><code>unknown</code> 表示类型尚不确定，使用属性前需要先缩小类型；<code>any</code> 则关闭很多检查。上面的 <code>any</code> 方便读取不同形状错误的 <code>.cause</code>、<code>.code</code> 等属性，代价是编译器保护更少。</p><pre><code>let value: unknown = "hello";
+if (typeof value === "string") {
+  console.log(value.toUpperCase()); // 类型已收窄
+}
+let unchecked: any = "hello";
+unchecked.anything.at.all(); // 可能通过类型检查，但运行时可能报错</code></pre><h3>按需生成：分页与无限序列</h3><pre><code>function* pages(totalPages: number) {
+  for (let page = 1; page &lt;= totalPages; page++) yield page;
+}
+for (const page of pages(3)) console.log(`正在处理第 ${page} 页`);
+
+function* naturalNumbers() {
+  let n = 1;
+  while (true) { yield n; n++; }
+}
+for (const n of naturalNumbers()) {
+  if (n &gt; 3) break;
+  console.log(n); // 1、2、3
+}</code></pre><p>无限序列不会一次全部生成，消费者决定何时取值，也可以提前停止。</p></section>
+<section id="http"><div class="section-head"><span class="section-no">04 /</span><h2>HTTP 状态码</h2></div><p>HTTP 状态码通常表示已经收到了服务器的 HTTP 响应。以下错误有时适合重试，但能否安全重试还取决于 API、请求是否幂等以及具体原因。</p><div class="table-wrap"><table><thead><tr><th>状态码</th><th>名称</th><th>含义与重试理由</th></tr></thead><tbody><tr><td>408</td><td>Request Timeout</td><td>服务器等待客户端请求时超时；暂时性延迟可能恢复。</td></tr><tr><td>409</td><td>Conflict</td><td>与服务器当前状态冲突；部分冲突会消失，是否重试取决于 API。</td></tr><tr><td>429</td><td>Too Many Requests</td><td>请求过于频繁或达到其他限制；等待限流窗口可能恢复，余额不足或配额耗尽通常需要处理账户问题。</td></tr><tr><td>500</td><td>Internal Server Error</td><td>服务器内部错误；可能是临时故障，也可能持续存在。</td></tr><tr><td>502</td><td>Bad Gateway</td><td>网关或代理收到无效的上游响应；上游可能短暂异常。</td></tr><tr><td>503</td><td>Service Unavailable</td><td>服务暂时不可用，例如过载或维护；恢复后可能成功。</td></tr><tr><td>504</td><td>Gateway Timeout</td><td>网关等待上游超时；上游可能暂时响应太慢。</td></tr><tr><td>529</td><td>非标准状态码</td><td>一些服务提供方用来表示过载，具体含义取决于提供方。</td></tr></tbody></table></div></section>
+<section id="network"><div class="section-head"><span class="section-no">05 /</span><h2>网络错误码</h2></div><p>错误对象上的 <code>code</code> 常用于描述连接、DNS 或数据传输阶段的问题，与收到 HTTP 响应后的状态码有所不同。</p><h3>Bun</h3><div class="table-wrap"><table><thead><tr><th>错误码</th><th>含义与例子</th></tr></thead><tbody><tr><td><code>ConnectionRefused</code></td><td>目标端拒绝连接，例如端口没有服务监听。</td></tr><tr><td><code>ConnectionClosed</code></td><td>连接被关闭，例如请求过程中对方断开连接。</td></tr><tr><td><code>FailedToOpenSocket</code></td><td>无法打开网络 socket，即网络通信使用的端点。</td></tr></tbody></table></div><h3>Node / undici</h3><div class="table-wrap"><table><thead><tr><th>错误码</th><th>含义与例子</th></tr></thead><tbody><tr><td><code>ECONNRESET</code></td><td>连接被重置，例如对方或中间网络设备强制中断。</td></tr><tr><td><code>ECONNREFUSED</code></td><td>连接被拒绝，例如目标端口没有服务监听。</td></tr><tr><td><code>ETIMEDOUT</code></td><td>连接或其他网络操作未在规定时间内完成。</td></tr><tr><td><code>EPIPE</code></td><td>向已关闭或无法继续写入的连接写数据。</td></tr><tr><td><code>ENOTFOUND</code></td><td>通常表示域名解析未找到目标，例如不存在的域名。</td></tr><tr><td><code>EAI_AGAIN</code></td><td>通常表示 DNS 解析暂时失败。</td></tr><tr><td><code>ENETUNREACH</code></td><td>网络不可达，例如没有到目标网络的有效路由。</td></tr><tr><td><code>UND_ERR_SOCKET</code></td><td>底层 socket 出现错误，例如连接异常关闭。</td></tr><tr><td><code>UND_ERR_CONNECT_TIMEOUT</code></td><td>建立连接超时。</td></tr><tr><td><code>UND_ERR_HEADERS_TIMEOUT</code></td><td>等待响应头超时。</td></tr><tr><td><code>UND_ERR_BODY_TIMEOUT</code></td><td>接收响应体时超时。</td></tr></tbody></table></div></section>
+<section id="abort"><div class="section-head"><span class="section-no">06 /</span><h2>AbortController</h2></div><p><code>AbortController</code> 是 JavaScript 内置 API，可以向支持 <code>AbortSignal</code> 的异步操作发出取消信号，例如取消 <code>fetch</code> 请求。</p><pre><code>const controller = new AbortController();
+
+fetch("https://example.com", {
+  signal: controller.signal,
+});
+
+controller.abort(); // 发出取消信号</code></pre><p>当模型长时间没有返回内容、网络出现问题，或 stream 一直等待时，可以用它避免无限等待。操作是否响应取消，取决于该操作是否支持传入的 signal。</p><div class="review"><h3>快速复习</h3><ol><li>为什么重试函数要接收函数，而不是已经创建的 Promise？</li><li>泛型 <code>T</code> 如何保留输入与输出之间的类型关系？</li><li><code>yield</code> 暂停在哪里？为什么 <code>causeChain</code> 需要 <code>seen</code>？</li><li>HTTP 状态码和网络错误码分别发生在请求的哪个阶段？</li><li>取消一个 fetch 请求，需要把什么传给它？</li></ol></div></section><footer>学习笔记　/　持续积累，反复理解。</footer></main></div><script>
+const input=document.querySelector('#search');const sections=[...document.querySelectorAll('main section')];const links=[...document.querySelectorAll('nav a')];input.addEventListener('input',()=>{const q=input.value.trim().toLocaleLowerCase();let count=0;sections.forEach(section=>{const show=!q||section.textContent.toLocaleLowerCase().includes(q);section.hidden=!show;if(show)count++;const link=links.find(a=>a.getAttribute('href')==='#'+section.id);if(link)link.hidden=!show});document.querySelector('#empty').style.display=count?'none':'block'});
+</script></body></html>

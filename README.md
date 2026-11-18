@@ -4,7 +4,7 @@
 
 ```bash
 bun install
-bun run index.ts
+bun start
 ```
 
 ## 在手机上阅读源码

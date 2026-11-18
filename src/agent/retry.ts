@@ -6,7 +6,11 @@ export interface RetryOptions {
   maxDelayMs: number;
   /** Give up instead of waiting when the server asks for a longer pause. */
   maxRetryAfterMs: number;
-  onRetry?: (info: { attempt: number; delayMs: number; error: unknown }) => void;
+  onRetry?: (info: {
+    attempt: number;
+    delayMs: number;
+    error: unknown;
+  }) => void;
 }
 
 export const DEFAULT_RETRY: RetryOptions = {
@@ -59,17 +63,26 @@ export function* causeChain(error: unknown): Generator<any> {
 
 export function isRetryableError(error: unknown): boolean {
   for (const e of causeChain(error)) {
+    // 如果是本文件定义的流空闲超时错误，认为可以重试。
     if (e instanceof StreamIdleTimeoutError) return true;
     if (e?.name === "TimeoutError") return true;
     // Stream ended without producing anything — usually a transient provider hiccup.
+    // NoOutputGeneratedError 来自 ai 包。代码把“流结束但没有产生输出”视为可能是服务提供方的暂时性问题，因此允许重试。
     if (NoOutputGeneratedError.isInstance(e)) return true;
+    // API 调用错误，来自 ai 包
     if (APICallError.isInstance(e)) {
-      if (e.responseBody && NON_RETRYABLE_BODY.test(e.responseBody)) return false;
+      // A 429 caused by an exhausted quota/balance 额度耗尽、余额不足、账单问题 won't clear up by waiting.
+      if (e.responseBody && NON_RETRYABLE_BODY.test(e.responseBody))
+        return false;
       if (e.statusCode !== undefined) return RETRYABLE_STATUS.has(e.statusCode);
       return e.isRetryable;
     }
-    if (typeof e.code === "string" && NETWORK_ERROR_CODES.has(e.code)) return true;
-    if (e instanceof TypeError && /fetch failed|network|terminated/i.test(e.message)) {
+    if (typeof e.code === "string" && NETWORK_ERROR_CODES.has(e.code))
+      return true;
+    if (
+      e instanceof TypeError &&
+      /fetch failed|network|terminated/i.test(e.message)
+    ) {
       return true;
     }
   }
@@ -103,7 +116,7 @@ export function getRetryAfterMs(error: unknown): number | undefined {
 export function computeDelayMs(
   attempt: number,
   opts: RetryOptions,
-  error: unknown,
+  error: unknown
 ): number | undefined {
   const retryAfter = getRetryAfterMs(error);
   if (retryAfter !== undefined) {
@@ -115,7 +128,7 @@ export function computeDelayMs(
 
 export async function withRetry<T>(
   fn: (attempt: number) => Promise<T>,
-  opts: RetryOptions = DEFAULT_RETRY,
+  opts: RetryOptions = DEFAULT_RETRY
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -125,6 +138,7 @@ export async function withRetry<T>(
       const delayMs = computeDelayMs(attempt + 1, opts, error);
       if (delayMs === undefined) throw error;
       opts.onRetry?.({ attempt: attempt + 1, delayMs, error });
+      // 原代码中的 r 只是参数名，也可以叫 resolve；后者通常更容易读懂。
       await new Promise((r) => setTimeout(r, delayMs));
     }
   }
