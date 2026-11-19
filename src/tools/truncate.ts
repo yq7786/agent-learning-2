@@ -9,6 +9,11 @@ const SPILL_DIR = join(tmpdir(), "superagent", "tool-results");
 /**
  * Keeps the head and the tail (the end of a log is usually where the error
  * is) and cuts at line boundaries when one is close enough.
+ * 简单的例子：maxChars = 24
+    开头粗切: "L1 alpha\nL2 "
+    结尾粗切: "olf\nL8 hotel"
+  开头里最后一个 \n 在下标 8，8 >= 12 / 2，所以收到 "L1 alpha\n"。
+  结尾里第一个 \n 在下标 3，3 <= 12 / 2，所以从下一行开始，留下 "L8 hotel"。
  */
 export function truncateMiddle(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
@@ -16,6 +21,7 @@ export function truncateMiddle(text: string, maxChars: number): string {
   let head = text.slice(0, Math.floor(maxChars / 2));
   let tail = text.slice(text.length - Math.ceil(maxChars / 2));
   // Prefer whole lines, but don't give up more than half of either side for them.
+  // 尝试在换行符附近截断，使结果更容易阅读
   const headCut = head.lastIndexOf("\n");
   if (headCut >= head.length / 2) head = head.slice(0, headCut + 1);
   const tailCut = tail.indexOf("\n");

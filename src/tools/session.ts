@@ -1,7 +1,9 @@
 import { FileTracker } from "./builtin/file-tracker";
 import { ShellSession } from "./builtin/shell-session";
 
-/** Per-session tool state: what the model has read, the shell's cwd, background jobs. */
+/** Per-session tool state: what the model has read, the shell's cwd, background jobs.
+ * 它记住两件事：模型读过哪些文件，以及 shell 现在在哪个目录、有哪些后台命令。
+ */
 export class ToolSession {
   readonly files = new FileTracker();
   readonly shell: ShellSession;

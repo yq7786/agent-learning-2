@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,11 @@ export const bashTool = defineTool({
   name: "bash",
   description: `Run a command with bash. Returns stdout and stderr interleaved, followed by the exit code when it is non-zero.
 The working directory starts at the project root and carries over between calls while it stays inside the project; environment and shell variables do not carry over. stdin is closed, so interactive commands fail.
-Foreground commands time out after ${DEFAULT_TIMEOUT_MS / 1000}s by default (timeout_ms raises it, up to ${MAX_TIMEOUT_MS / 1000}s). For servers, watchers and other long-running commands set run_in_background instead of appending &: the call returns at once with a job id and an output file (read it with read_file or tail), you are told when the job exits, and bash_stop stops it.
+Foreground commands time out after ${
+    DEFAULT_TIMEOUT_MS / 1000
+  }s by default (timeout_ms raises it, up to ${
+    MAX_TIMEOUT_MS / 1000
+  }s). For servers, watchers and other long-running commands set run_in_background instead of appending &: the call returns at once with a job id and an output file (read it with read_file or tail), you are told when the job exits, and bash_stop stops it.
 Prefer read_file, glob, grep, edit_file and write_file over cat, find, grep, sed and echo redirection.`,
   inputSchema: z.object({
     command: z.string().min(1),
@@ -49,7 +53,10 @@ Prefer read_file, glob, grep, edit_file and write_file over cat, find, grep, sed
       return `${prefix}Started background job ${job.id} (pid ${job.pid}) in ${cwd}.
 Output is written to ${job.outputPath}; read it with read_file or tail. You will be told when it exits; stop it with bash_stop.`;
     }
-    return prefix + (await runForeground(command, cwd, shell, timeout_ms, ctx.signal));
+    return (
+      prefix +
+      (await runForeground(command, cwd, shell, timeout_ms, ctx.signal))
+    );
   },
 });
 
@@ -61,13 +68,30 @@ async function runForeground(
   timeoutMs: number,
   signal: AbortSignal
 ): Promise<string> {
+  // 既然每次命令都会启动新的 Bash 进程，怎样让 cd 的效果保留到下一次调用？
+  // 一般情况下，子进程结束后，这次 cd 不会改变 Node.js 主进程的工作目录
+  // 在系统临时目录里创建一个随机路径，用来记录命令执行后的工作目录
   const cwdFile = join(tmpdir(), `superagent-cwd-${randomUUID()}`);
   try {
     // Same line as the command, so bash's error messages keep its line numbers.
+    // trap 可以让 Bash 在指定事件发生时执行某个命令
+    // EXIT 表示 Shell 退出时触发
+    // pwd -P 表示打印当前物理工作目录
+    // > 把目录写入临时文件
+    // SUPERAGENT_CWD_FILE：保存临时文件路径的环境变量
     const script = `trap 'pwd -P > "$SUPERAGENT_CWD_FILE"' EXIT; ${command}`;
-    const output = await runCommand(script, cwd, { SUPERAGENT_CWD_FILE: cwdFile }, timeoutMs, signal);
+    const output = await runCommand(
+      script,
+      cwd,
+      { SUPERAGENT_CWD_FILE: cwdFile },
+      timeoutMs,
+      signal
+    );
     const after = (await readFile(cwdFile, "utf8").catch(() => "")).trim();
-    return after && after !== cwd ? `${output}\n[${shell.chdir(after)}]` : output;
+    // 如果目录发生变化，就调用 shell.chdir(after)，更新会话状态
+    return after && after !== cwd
+      ? `${output}\n[${shell.chdir(after)}]`
+      : output;
   } finally {
     await rm(cwdFile, { force: true });
   }
@@ -88,8 +112,12 @@ function runCommand(
       env: { ...process.env, ...SHELL_ENV, ...env },
     });
     const output = new CaptureBuffer(MAX_CAPTURE_CHARS);
-    child.stdout.setEncoding("utf8").on("data", (s: string) => output.append(s));
-    child.stderr.setEncoding("utf8").on("data", (s: string) => output.append(s));
+    child.stdout
+      .setEncoding("utf8")
+      .on("data", (s: string) => output.append(s));
+    child.stderr
+      .setEncoding("utf8")
+      .on("data", (s: string) => output.append(s));
 
     const kill = () => killGroup(child.pid!, "SIGKILL");
     let timedOut = false;
@@ -111,13 +139,16 @@ function runCommand(
       let text = output.toString() || "(no output)";
       if (timedOut)
         text += `\n[Timed out after ${timeoutMs}ms; the command was killed. Use run_in_background for long-running commands.]`;
+      // 非零退出码在这里不会自动导致 Promise reject 而是作为文本放在返回值中，这是该工具的一项设计选择。
       else if (code !== 0) text += `\n[Exit code: ${code ?? killedBy}]`;
       resolve(text);
     });
   });
 }
 
-/** Keeps the first and last `max / 2` chars of an unbounded stream. */
+/** Keeps the first and last `max / 2` chars of an unbounded stream.
+ * 实际上支持最多 1.5 倍 max 的字符 tail 有可能最多是 max 个字符
+ */
 class CaptureBuffer {
   private head = "";
   private tail = "";
