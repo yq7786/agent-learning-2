@@ -18,8 +18,13 @@ async function main() {
     ...resolveToolsets(toolsetNames.map((s) => s.trim()).filter(Boolean))
   );
   // Background jobs run in their own process groups, so they'd outlive us otherwise.
+  // 用户终止 agent
   process.on("exit", () => registry.dispose());
-  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]] as const)
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const)
     process.on(signal, () => process.exit(code));
 
   rl.prompt();

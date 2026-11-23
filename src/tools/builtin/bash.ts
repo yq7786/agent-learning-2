@@ -24,7 +24,7 @@ Foreground commands time out after ${
   }s). For servers, watchers and other long-running commands set run_in_background instead of appending &: the call returns at once with a job id and an output file (read it with read_file or tail), you are told when the job exits, and bash_stop stops it.
 Prefer read_file, glob, grep, edit_file and write_file over cat, find, grep, sed and echo redirection.`,
   inputSchema: z.object({
-    command: z.string().min(1),
+    command: z.string().min(1), // “npm run dev” or “ls -la“ etc.
     timeout_ms: z
       .number()
       .int()
@@ -97,6 +97,20 @@ async function runForeground(
   }
 }
 
+/** 为什么前台用 CaptureBuffer，后台用文件：
+ * 因为前台命令会等待执行结束并返回输出，前台命令的执行时间有上限,而且 CaptureBuffer 自己有内存收集限制
+ * 而后台命令可能运行几个小时，需要持续保存日志，不能一直占用内存
+ *
+ * 为什么前台使用 child.on("close") 和 child.on("error")，后台却使用 child.on("exit")：
+ * 事件	     触发条件	                          核心意义
+ * exit	   子进程已经退出	                  进程结束了，但 stdout/stderr 不一定全部关闭
+ * close	子进程结束且相关 stdio 流已关闭     可以把这一轮子进程及标准流的收尾视为完成
+ * error	子进程启动失败、终止失败等	        子进程管理操作发生错误，不等同于命令退出码非零
+ *
+ * Node.js 官方文档明确说明，close 会在 exit 之后触发；如果子进程启动失败，则会在 error 之后触发 close
+ *
+ * 前台需要收集所有 stdout/stderr 输出，它必须尽量等到标准流都关闭后，再构建结果，所以用 close；
+ */
 function runCommand(
   script: string,
   cwd: string,
@@ -130,6 +144,7 @@ function runCommand(
     child.on("error", (err) => {
       clearTimeout(timer);
       reject(err);
+      // 当子进程启动失败并触发 error 时，后面还会触发 close，所以不需要在这里处理 removeEventListener
     });
     child.on("close", (code, killedBy) => {
       clearTimeout(timer);
