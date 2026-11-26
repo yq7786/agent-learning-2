@@ -1,4 +1,5 @@
 import { tool, type ToolSet } from "ai";
+import { resolve } from "node:path";
 import { runTool, type ExecutionEnv } from "./execute";
 import { RWLock } from "./rw-lock";
 import { ToolSession } from "./session";
@@ -42,6 +43,16 @@ export class ToolRegistry {
   /** Things the model should hear about before its next step, e.g. a background job exiting. */
   drainNotices(): string[] {
     return this.env.session.shell.drainNotices();
+  }
+
+  /** The model no longer has these files' content; paths as the model wrote them. */
+  forgetFiles(paths: string[]) {
+    for (const p of paths) this.env.session.files.forget(resolve(this.cwd, p));
+  }
+
+  /** Tool state for a different conversation: see ToolSession.reset. */
+  resetSession(): Promise<string[]> {
+    return this.env.session.reset();
   }
 
   /** Stops background jobs. Synchronous so it can run in a process "exit" handler. */

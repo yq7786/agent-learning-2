@@ -12,6 +12,12 @@ export class ToolSession {
     this.shell = new ShellSession(cwd);
   }
 
+  /** Starts over for a different conversation, as a new process would. Returns the stopped jobs. */
+  async reset(): Promise<string[]> {
+    this.files.clear();
+    return this.shell.reset();
+  }
+
   /** Stops background jobs. Synchronous so it can run in a process "exit" handler. */
   dispose() {
     this.shell.killAll();

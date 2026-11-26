@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { limitOutput, truncateMiddle } from "../../src/tools/truncate";
+import type { ModelMessage } from "ai";
+import { limitOutput, limitStepOutputs, truncateMiddle } from "../../src/tools/truncate";
 
 const lines = (n: number) =>
   Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n");
@@ -45,5 +46,37 @@ describe("limitOutput", () => {
     expect(
       await limitOutput("ok", { maxChars: 10, toolName: "t", toolCallId: "c" })
     ).toBe("ok");
+  });
+});
+
+describe("limitStepOutputs", () => {
+  const step = (...sizes: number[]): ModelMessage[] => [
+    {
+      role: "tool",
+      content: sizes.map((n, i) => ({
+        type: "tool-result" as const,
+        toolCallId: `c${i}`,
+        toolName: "bash",
+        output: { type: "text" as const, value: lines(n) },
+      })),
+    },
+  ];
+  const sizes = (messages: ModelMessage[]) =>
+    (messages[0]!.content as any[]).map((p) => p.output.value.length);
+
+  test("leaves a step under budget alone", async () => {
+    const messages = step(100, 100);
+    expect(await limitStepOutputs(messages, 100_000)).toBe(0);
+  });
+
+  test("shrinks the largest results first until the step fits", async () => {
+    const messages = step(3_000, 300, 2_000);
+    const before = sizes(messages);
+    expect(await limitStepOutputs(messages, 25_000, 2_000)).toBe(1);
+    const after = sizes(messages);
+    expect(after[0]).toBeLessThan(before[0]! / 2);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]).toBe(before[2]);
+    expect((messages[0]!.content as any[])[0].output.value).toContain("Full output saved to");
   });
 });

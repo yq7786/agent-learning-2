@@ -92,6 +92,18 @@ describe("background jobs", () => {
     await expect(run(bashStopTool, { job_id: "bash_9" }, ctx)).rejects.toThrow("Jobs: bash_1");
   });
 
+  test("reset (switching conversations) stops jobs, drops notices and returns to the root", async () => {
+    await bash("cd sub");
+    await bash("true", { run_in_background: true });
+    await waitFor(() => (ctx.session.shell as any).notices.length > 0);
+    const started = await bash("sleep 30", { run_in_background: true });
+
+    expect(await ctx.session.reset()).toEqual(["bash_2 (sleep 30)"]);
+    expect(await readFile(outputPath(started), "utf8")).toContain("[bash_2 stopped]");
+    expect(ctx.session.shell.drainNotices()).toEqual([]);
+    expect(ctx.session.shell.cwd).toBe(dir);
+  });
+
   test("disposing the session kills running jobs", async () => {
     const started = await bash("sleep 30", { run_in_background: true });
     ctx.session.dispose();

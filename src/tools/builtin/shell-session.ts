@@ -222,6 +222,19 @@ export class ShellSession {
     return job;
   }
 
+  /**
+   * For a different conversation, which knows nothing of this one's jobs or
+   * `cd`s: stops running jobs, drops pending notices, goes back to the root.
+   * Returns the stopped jobs, described.
+   */
+  async reset(): Promise<string[]> {
+    const running = [...this.jobs.values()].filter((j) => j.status === "running");
+    await Promise.all(running.map((j) => this.stopJob(j.id)));
+    this.notices = [];
+    this.cwd = this.root;
+    return running.map((j) => `${j.id} (${brief(j.command)})`);
+  }
+
   /** Job exits the model hasn't been told about yet. */
   drainNotices(): string[] {
     return this.notices.splice(0); //取出数组里的所有元素，同时清空原数组

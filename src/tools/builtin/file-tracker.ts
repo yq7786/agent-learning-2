@@ -7,8 +7,26 @@ import { stat } from "node:fs/promises";
  */
 export class FileTracker {
   private seen = new Map<string, number>();
+  /** Read once, but that content has since been cleared from the context. */
+  private dropped = new Set<string>();
+
+  /**
+   * The model's copy of the file left the context (cleared tool result,
+   * compaction), so it must read the file again before modifying it instead
+   * of rewriting it from memory.
+   */
+  forget(absPath: string) {
+    if (this.seen.delete(absPath)) this.dropped.add(absPath);
+  }
+
+  /** A different conversation takes over; nothing read so far is in its context. */
+  clear() {
+    this.seen.clear();
+    this.dropped.clear();
+  }
 
   async markSeen(absPath: string) {
+    this.dropped.delete(absPath);
     // stat(absPath) 获取文件的元数据信息，比如文件大小、创建时间、修改时间等。
     // 返回一个 Promise，所以需要 await。
     // mtimeMs 是修改时间，单位是毫秒。
@@ -27,6 +45,10 @@ export class FileTracker {
   */
   async assertFresh(absPath: string) {
     const seenAt = this.seen.get(absPath);
+    if (seenAt === undefined && this.dropped.has(absPath))
+      throw new Error(
+        `Your earlier read of ${absPath} was removed from the context to save space. Read it again before modifying it.`
+      );
     if (seenAt === undefined)
       throw new Error(
         `${absPath} has not been read yet. Read it with read_file before modifying it.`

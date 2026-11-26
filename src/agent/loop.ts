@@ -1,17 +1,14 @@
-// Compaction is parked in ./loop-with-compaction.ts. Copy that file over this one to restore it.
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText, type ModelMessage, type ToolSet } from "ai";
-import "dotenv/config";
-import type { ToolRegistry } from "../tools";
+import {
+  streamText,
+  type LanguageModelUsage,
+  type ModelMessage,
+  type ToolSet,
+} from "ai";
+import { isContextOverflowError } from "../context/compaction";
 import { guardTools, LoopDetector } from "./loop-detection";
+import { model } from "./model";
 import { DEFAULT_RETRY, StreamIdleTimeoutError, withRetry } from "./retry";
-import type { TokenBudget } from "./token-budget";
-
-const deepSeek = createOpenAI({
-  baseURL: "https://api.deepseek.com",
-  apiKey: process.env.DEEPSEEK_API_KEY,
-});
-const model = deepSeek.chat("deepseek-flash");
+import type { AgentSession } from "./session";
 
 // MAX_STEPS = 20 不等于最多 20 次工具调用，而是最多 20 次模型调用
 // 如果模型一次生成请求多个工具调用，那么一个 runStep() 也可能执行多个 Tool Call。
@@ -23,11 +20,10 @@ const MAX_BLOCKED_STEPS = 2;
 export type StopReason =
   | "done"
   | "max-steps"
-  | "loop-detected"
-  | "budget-exceeded";
+  | "loop-detected";
 
 /** One model call (plus the tool executions it triggers). Throws on API failure. */
-async function runStep(messages: ModelMessage[], tools: ToolSet) {
+async function runStep(system: string, messages: ModelMessage[], tools: ToolSet) {
   const controller = new AbortController(); // AbortController 是 JavaScript 内置的 API。它的作用是：主动取消一个正在进行的异步操作。
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Tools have their own timeout; the idle timer only watches the model stream.
@@ -43,7 +39,7 @@ async function runStep(messages: ModelMessage[], tools: ToolSet) {
 
   const result = streamText({
     model,
-    system: `You are a helpful agent. Working directory: ${process.cwd()}`,
+    system,
     messages,
     tools,
     maxRetries: 0, // retries are handled by withRetry
@@ -138,46 +134,63 @@ async function runStep(messages: ModelMessage[], tools: ToolSet) {
   }
 }
 
-export async function runAgent(
-  messages: ModelMessage[],
-  budget: TokenBudget,
-  registry: ToolRegistry
-): Promise<StopReason> {
+export async function runAgent(session: AgentSession): Promise<StopReason> {
+  const { conversation, context, registry, usage, prompt } = session;
   const detector = new LoopDetector();
   let blockedSteps = 0;
+  // Built once per session and never edited, so it stays a prompt-cache hit.
+  const system = prompt.system(session.promptContext());
 
-  // Rebuilt per attempt: tools loaded by tool_search join from the next step.
-  const callModel = () =>
-    withRetry(() => runStep(messages, guardTools(registry.toolSet(), detector)), {
-      ...DEFAULT_RETRY,
-      onRetry: ({ attempt, delayMs, error }) => {
-        const reason = error instanceof Error ? error.message : String(error);
-        console.log(
-          `\n[retry ${attempt}/${
-            DEFAULT_RETRY.maxRetries
-          }] ${reason} — retrying in ${(delayMs / 1000).toFixed(1)}s`
-        );
-      },
-    });
+  const callModel = (tools: ToolSet) =>
+    withRetry(
+      () => runStep(system, conversation.messages(), guardTools(tools, detector)),
+      {
+        ...DEFAULT_RETRY,
+        onRetry: ({ attempt, delayMs, error }) => {
+          const reason = error instanceof Error ? error.message : String(error);
+          console.log(
+            `\n[retry ${attempt}/${
+              DEFAULT_RETRY.maxRetries
+            }] ${reason} — retrying in ${(delayMs / 1000).toFixed(1)}s`
+          );
+        },
+      }
+    );
+
+  // Our estimate was too low or the window is smaller than configured: compact
+  // harder and try once more.
+  const callWithOverflowRecovery = async (tools: ToolSet) => {
+    try {
+      return await callModel(tools);
+    } catch (err) {
+      if (!isContextOverflowError(err)) throw err;
+      console.log("\n[context] the prompt was too long for the model; compacting and retrying");
+      if (!(await context.compact("overflow"))) throw err;
+      conversation.flush();
+      return callModel(tools);
+    }
+  };
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    if (budget.status() === "exceeded" || !budget.canAffordNextStep()) {
-      console.log(`\n[budget] token budget exhausted: ${budget.summary()}`);
-      return "budget-exceeded";
-    }
+    // Rebuilt every step: tools loaded by tool_search join from the next step.
+    const tools = registry.toolSet();
+    context.baseTokens = session.baseTokens(tools);
 
     const notices = registry.drainNotices();
-    if (notices.length > 0) {
-      for (const n of notices) console.log(`\n[job] ${n}`);
-      remind(messages, notices);
-    }
+    for (const n of notices) console.log(`\n[job] ${n}`);
+    conversation.remind([...prompt.reminders(session.promptContext()), ...notices]);
 
-    const result = await callModel();
+    await context.beforeStep();
 
-    budget.record(result.usage);
-    messages.push(...result.responseMessages);
-    if (budget.shouldWarn())
-      console.log(`\n[budget] warning: ${budget.summary()}`);
+    // Saved before the call, so a crash mid-step still leaves the user's message on disk.
+    conversation.flush();
+    const result = await callWithOverflowRecovery(tools);
+
+    usage.record(result.usage);
+    await context.limitStepResults(result.responseMessages);
+    conversation.append(...result.responseMessages);
+    conversation.recordUsage(contextTokens(result.usage));
+    conversation.flush();
 
     const alerts = detector.drain();
     const blocked = alerts.find((a) => a.level === "critical");
@@ -200,7 +213,7 @@ export async function runAgent(
           .map((w) => w.kind)
           .join(", ")}), nudging the model`
       );
-      remind(messages, warnings.map((w) => w.message));
+      conversation.remind(warnings.map((w) => w.message));
     }
   }
 
@@ -208,16 +221,8 @@ export async function runAgent(
   return "max-steps";
 }
 
-/**
- * Appends reminders to the trailing user message, or adds one. A trailing user
- * message hasn't been sent yet, so changing it doesn't break the prompt cache.
- */
-function remind(messages: ModelMessage[], texts: string[]) {
-  const reminder = texts
-    .map((t) => `<system-reminder>${t}</system-reminder>`)
-    .join("\n");
-  const last = messages.at(-1);
-  if (last?.role === "user" && typeof last.content === "string")
-    last.content += `\n\n${reminder}`;
-  else messages.push({ role: "user", content: reminder });
+/** The prompt just sent plus the reply: the size of everything up to the reply. */
+function contextTokens(usage: LanguageModelUsage): number | undefined {
+  if (usage.inputTokens === undefined) return undefined;
+  return usage.inputTokens + (usage.outputTokens ?? 0);
 }
